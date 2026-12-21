@@ -50,11 +50,18 @@ const sizingSchema = z.object({
   if (value.entryPrice === value.stopPrice) context.addIssue({ code: 'custom', path: ['stopPrice'], message: 'Stop price must differ from entry price.' })
 })
 type SizingInput = z.infer<typeof sizingSchema>
+const riskPercentPresets = [0.5, 1, 2] as const
 
 function PositionSizer() {
   const [result, setResult] = useState<{ riskUsd: number; lots: number } | null>(null)
   const [calculationError, setCalculationError] = useState<string | null>(null)
-  const { register, handleSubmit, formState: { errors } } = useForm<SizingInput>({ resolver: zodResolver(sizingSchema) })
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<SizingInput>({ resolver: zodResolver(sizingSchema) })
+  const selectedRiskPercent = watch('riskPercent')
+  const applyRiskPreset = (riskPercent: number) => {
+    setValue('riskPercent', riskPercent, { shouldDirty: true, shouldValidate: true })
+    setResult(null)
+    setCalculationError(null)
+  }
   const submit = handleSubmit((value) => {
     setResult(null)
     setCalculationError(null)
@@ -81,7 +88,7 @@ function PositionSizer() {
     { name: 'usdPerDollarMovePerLot', label: 'USD value per $1 move / lot', step: 'any' },
     { name: 'lotStep', label: 'Broker lot step', step: 'any' },
   ]
-  return <section className="data-panel"><div className="panel-heading"><div><span className="eyebrow">POSITION SIZING</span><h2>Risk calculator</h2></div><span className="unavailable-pill">User inputs only</span></div><form className="backtest-form sizing-form" noValidate onSubmit={submit}>{fields.map((field) => <label key={field.name}>{field.label}<input type="number" min="0" step={field.step} inputMode="decimal" aria-invalid={Boolean(errors[field.name])} {...register(field.name, { valueAsNumber: true })} />{errors[field.name]?.message && <small className="form-error">{errors[field.name]?.message}</small>}</label>)}<button className="outline-button" type="submit">Calculate illustrative size</button></form>{calculationError && <p className="form-error" role="alert">{calculationError}</p>}{result && <div className="sizing-result" role="status"><div><span>Risk budget</span><strong className="font-mono">${result.riskUsd.toFixed(2)}</strong></div><div><span>Rounded-down size</span><strong className="font-mono">{result.lots.toFixed(4)} lots</strong></div><p>This is a local calculation using unverified inputs. It excludes costs, currency conversion and broker constraints; it cannot submit an order.</p></div>}<p className="route-description">Position size is rounded down to the user-supplied broker lot step. Verify the contract specification and account currency with the broker.</p></section>
+  return <section className="data-panel"><div className="panel-heading"><div><span className="eyebrow">POSITION SIZING</span><h2>Risk calculator</h2></div><span className="unavailable-pill">User inputs only</span></div><form className="backtest-form sizing-form" noValidate onSubmit={submit}><div className="sizing-presets" role="group" aria-label="Risk percentage presets"><span>Risk % examples</span>{riskPercentPresets.map((riskPercent) => <button className="outline-button" type="button" key={riskPercent} aria-pressed={selectedRiskPercent === riskPercent} onClick={() => applyRiskPreset(riskPercent)}>{riskPercent}% risk</button>)}<p>Examples only. Presets change risk per trade; fill other values using your account and broker details.</p></div>{fields.map((field) => <label key={field.name}>{field.label}<input type="number" min="0" step={field.step} inputMode="decimal" aria-invalid={Boolean(errors[field.name])} {...register(field.name, { valueAsNumber: true })} />{errors[field.name]?.message && <small className="form-error">{errors[field.name]?.message}</small>}</label>)}<button className="outline-button" type="submit">Calculate illustrative size</button></form>{calculationError && <p className="form-error" role="alert">{calculationError}</p>}{result && <div className="sizing-result" role="status"><div><span>Risk budget</span><strong className="font-mono">${result.riskUsd.toFixed(2)}</strong></div><div><span>Rounded-down size</span><strong className="font-mono">{result.lots.toFixed(4)} lots</strong></div><p>This is a local calculation using unverified inputs. It excludes costs, currency conversion and broker constraints; it cannot submit an order.</p></div>}<p className="route-description">Position size is rounded down to the user-supplied broker lot step. Verify the contract specification and account currency with the broker.</p></section>
 }
 
 export function PolicyWorkspace({ page, setNotice }: { page: 'automation' | 'risk-management'; setNotice: (value: string) => void }) {
